@@ -19,55 +19,45 @@ import com.example.demo.dto.EmployeeDTO;
 import com.example.demo.entity.Employee;
 import com.example.demo.service.EmployeeService;
 
-@RestController// @Controller+@ResponseBody
+@RestController // @Controller + @ResponseBody
 @RequestMapping("/employee")
-public class EmployeeController 
-{
+public class EmployeeController {
+
 	@Autowired
 	EmployeeService service;
-	
+
 	@PostMapping("/add")
-	public ResponseEntity addEmployee(@RequestBody EmployeeDTO	 emp)
-	{
-		Employee res=service.addEmployee(emp);
-		return new ResponseEntity<Employee>(res,HttpStatus.CREATED);
-	}
-	
-	@GetMapping("/get/{empid}")
-	public ResponseEntity getEmployee(@PathVariable int empid)
-	{
-		System.out.println(empid);
-		Employee res=service.getEmployee(empid);
-		return new ResponseEntity(res,HttpStatus.OK);
-	}
-	
-	@GetMapping("/getBySalGt/{sal}")
-	public ResponseEntity getBySalGt(@PathVariable int sal)
-	{
-		System.out.println(sal);
-		List<Employee> res=service.findBySalaryGreaterThan(sal);
-		return new ResponseEntity(res,HttpStatus.OK);
-	}
-	
-	@PutMapping("/update")
-	public ResponseEntity updateEmployee(@RequestBody Employee updatedEmp)
-	{
-		Employee res=service.updateEmployee(updatedEmp);
-		return new ResponseEntity(res,HttpStatus.OK);
-	}
-	
-	@DeleteMapping("/delete")
-	public ResponseEntity deleteEmployee(@RequestParam("empid") int empid) {
-		
-		service.deleteEmployee(empid);
-		return new ResponseEntity(HttpStatus.OK);
-		
-	}
-	@GetMapping("/all")
-	public ResponseEntity<List<Employee>> getAllEmployees()
-	{
-		
-		return new ResponseEntity(service.getAllEmployees(),HttpStatus.OK);
+	public ResponseEntity<Employee> addEmployee(@RequestBody EmployeeDTO emp) {
+		Employee res = service.addEmployee(emp);
+		return new ResponseEntity<>(res, HttpStatus.CREATED);
 	}
 
+	@GetMapping("/get/{empid}")
+	public ResponseEntity<Employee> getEmployee(@PathVariable int empid) {
+		Employee res = service.getEmployee(empid);
+		return new ResponseEntity<>(res, HttpStatus.OK);
+	}
+
+	@GetMapping("/getBySalGt/{sal}")
+	public ResponseEntity<List<Employee>> getBySalGt(@PathVariable int sal) {
+		List<Employee> res = service.findBySalaryGreaterThan(sal);
+		return new ResponseEntity<>(res, HttpStatus.OK);
+	}
+
+	@PutMapping("/update")
+	public ResponseEntity<Employee> updateEmployee(@RequestBody Employee updatedEmp) {
+		Employee res = service.updateEmployee(updatedEmp);
+		return new ResponseEntity<>(res, HttpStatus.OK);
+	}
+
+	@DeleteMapping("/delete")
+	public ResponseEntity<Void> deleteEmployee(@RequestParam("empid") int empid) {
+		service.deleteEmployee(empid);
+		return new ResponseEntity<>(HttpStatus.OK);
+	}
+
+	@GetMapping("/all")
+	public ResponseEntity<List<Employee>> getAllEmployees() {
+		return new ResponseEntity<>(service.getAllEmployees(), HttpStatus.OK);
+	}
 }
