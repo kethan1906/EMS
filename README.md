@@ -152,3 +152,7 @@ curl -X DELETE "http://localhost:8080/employee/delete?empid=1"
 ```
 
 The included test (`contextLoads`) starts the full Spring context, so it needs the MySQL database from the setup steps to be reachable.
+
+## Development Status
+
+**Completed.** The CRUD endpoints, the salary filter and the caching setup listed under Features are implemented. The only automated test (`contextLoads`) checks that the application starts against MySQL; the endpoints themselves have no automated tests.
