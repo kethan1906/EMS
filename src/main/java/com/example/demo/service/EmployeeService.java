@@ -7,10 +7,15 @@ import com.example.demo.entity.Employee;
 
 public interface EmployeeService {
 
-	public Employee addEmployee(EmployeeDTO emp);
-	public Employee getEmployee(int empId);
-	public Employee updateEmployee(Employee updatedEmp);
-	public String deleteEmployee(int empId);
-	public List<Employee> getAllEmployees();
-	public  List<Employee> findBySalaryGreaterThan(int sal);
+	Employee addEmployee(EmployeeDTO emp);
+
+	Employee getEmployee(int empId);
+
+	Employee updateEmployee(Employee updatedEmp);
+
+	String deleteEmployee(int empId);
+
+	List<Employee> getAllEmployees();
+
+	List<Employee> findBySalaryGreaterThan(int sal);
 }

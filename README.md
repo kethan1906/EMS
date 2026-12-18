@@ -1,155 +1,102 @@
 # Employee Management System
 
-A backend REST API built using **Java, Spring Boot, Spring Data JPA, Hibernate, and MySQL** for managing employee information.
-
-The application provides APIs for creating, retrieving, updating, deleting, and filtering employees based on salary.
+A REST API for managing employee records, built with Java, Spring Boot, Spring Data JPA, Hibernate and MySQL. It supports creating, reading, updating and deleting employees, filtering by salary, and uses Hibernate's second-level cache (JCache/Ehcache) for the `Employee` entity.
 
 ## Features
 
-* Create a new employee
-* Retrieve an employee by ID
-* Retrieve all employees
-* Update employee information
-* Delete an employee
-* Find employees whose salary is greater than a specified amount
-* Persistent employee data using MySQL
-* Database operations using Spring Data JPA
-* Hibernate second-level caching support
+- Create, read, update and delete employees
+- List all employees
+- Find employees whose salary is greater than a given amount (Spring Data JPA derived query)
+- Controller → Service → Repository layering, with a DTO for create requests
+- Hibernate second-level caching of `Employee` entities via JCache/Ehcache
+- A first-level cache demonstration in the get-by-ID path (two lookups in one transaction, one SQL query)
 
 ## Tech Stack
 
-* **Java 17**
-* **Spring Boot 3.5.5**
-* **Spring Web**
-* **Spring Data JPA**
-* **Hibernate**
-* **MySQL**
-* **Maven**
-* **Ehcache / JCache**
+| Area | Technology |
+| --- | --- |
+| Language | Java 17 |
+| Framework | Spring Boot 3.5.5 (Spring Web, Spring Data JPA) |
+| ORM | Hibernate |
+| Database | MySQL |
+| Caching | Hibernate JCache + Ehcache |
+| Build | Maven (wrapper included) |
 
-## Project Architecture
-
-The project follows a layered backend architecture:
+## Project Structure
 
 ```text
-Client
-   |
-   v
-Controller Layer
-   |
-   v
-Service Layer
-   |
-   v
-Repository Layer
-   |
-   v
-MySQL Database
+src/
+├── main/
+│   ├── java/com/example/demo/
+│   │   ├── EmployeeManagementSystemApplication.java   # entry point
+│   │   ├── controller/EmployeeController.java         # REST endpoints under /employee
+│   │   ├── dto/EmployeeDTO.java                       # request body for creating an employee
+│   │   ├── entity/Employee.java                       # JPA entity (table emp_table), L2-cacheable
+│   │   ├── jdbcCrud/EmployeeRepo.java                 # Spring Data CrudRepository
+│   │   └── service/
+│   │       ├── EmployeeService.java
+│   │       └── EmployeeServiceImpl.java
+│   └── resources/application.properties
+└── test/java/com/example/demo/
+    └── EmployeeManagementSystemApplicationTests.java  # Spring context test
 ```
 
-### Controller
+## Prerequisites
 
-`EmployeeController`
+- Java 17 or newer
+- A running MySQL server
 
-Responsible for:
+Maven does not need to be installed; the project includes the Maven wrapper (`mvnw`, `mvnw.cmd`).
 
-* Receiving HTTP requests
-* Mapping API endpoints
-* Reading request parameters/body
-* Calling the service layer
-* Returning HTTP responses
+## Setup
 
-### Service
+1. Clone the repository:
 
-`EmployeeService`
-`EmployeeServiceImpl`
+   ```bash
+   git clone https://github.com/kethan1906/EMS.git
+   cd EMS
+   ```
 
-Contains the application's business logic.
+2. Create the database:
 
-The service layer separates business operations from the HTTP/API layer.
+   ```sql
+   CREATE DATABASE emp_db;
+   ```
 
-### Repository
+3. Configure the connection. The defaults in `src/main/resources/application.properties` are `jdbc:mysql://localhost:3306/emp_db`, user `root`, password `root`. Override them with environment variables instead of editing the file:
 
-`EmployeeRepo`
+   | Variable | Default |
+   | --- | --- |
+   | `DB_URL` | `jdbc:mysql://localhost:3306/emp_db?useSSL=false` |
+   | `DB_USERNAME` | `root` |
+   | `DB_PASSWORD` | `root` |
 
-Uses Spring Data JPA's `CrudRepository` to perform database operations.
+   Hibernate creates and updates the `emp_table` table automatically (`spring.jpa.hibernate.ddl-auto=update`).
 
-It also defines a derived query:
+## Running
 
-```java
-List<Employee> findBySalaryGreaterThan(int sal);
+```bash
+./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
 ```
 
-Spring Data JPA generates the required database query from the method name.
-
-### Entity
-
-`Employee`
-
-Represents an employee record in the database.
-
-The entity contains:
-
-* Employee ID
-* Full name
-* Age
-* Salary
-
-The class is mapped to the database using JPA annotations.
-
-### DTO
-
-`EmployeeDTO`
-
-Used for receiving employee information when creating an employee.
-
-It contains:
-
-* Full name
-* Age
-* Salary
-
-Using a DTO separates the API input structure from the database entity.
-
-## Database
-
-The application uses MySQL.
-
-Database configuration is provided in:
-
-```text
-src/main/resources/application.properties
-```
-
-The configured database is:
-
-```text
-emp_db
-```
-
-The application uses:
-
-```properties
-spring.jpa.hibernate.ddl-auto=update
-```
-
-so Hibernate can automatically update the database schema based on the entity structure during development.
+The API starts on `http://localhost:8080`. SQL statements are printed to the console (`spring.jpa.show-sql=true`).
 
 ## API Endpoints
 
-Base URL:
+Base path: `/employee`
 
-```text
-/employee
-```
+| Method | Endpoint | Description | Success status |
+| --- | --- | --- | --- |
+| `POST` | `/employee/add` | Create an employee | `201 Created` |
+| `GET` | `/employee/get/{empid}` | Get one employee by ID (`404` if not found) | `200 OK` |
+| `GET` | `/employee/all` | List all employees | `200 OK` |
+| `GET` | `/employee/getBySalGt/{sal}` | Employees with salary greater than `sal` | `200 OK` |
+| `PUT` | `/employee/update` | Update an employee | `200 OK` |
+| `DELETE` | `/employee/delete?empid={id}` | Delete an employee | `200 OK` |
 
-### 1. Add Employee
+The create request uses `fullName`; responses and the update request use the entity's field names `empid` and `name`.
 
-```http
-POST /employee/add
-```
-
-Example request:
+**Create** – `POST /employee/add`
 
 ```json
 {
@@ -159,71 +106,18 @@ Example request:
 }
 ```
 
-Returns the created employee.
+Response (`201 Created`):
 
-HTTP status:
-
-```text
-201 CREATED
+```json
+{
+  "empid": 1,
+  "name": "John Doe",
+  "age": 25,
+  "salary": 60000
+}
 ```
 
----
-
-### 2. Get Employee
-
-```http
-GET /employee/get/{empid}
-```
-
-Example:
-
-```http
-GET /employee/get/1
-```
-
-Returns the employee associated with the specified ID.
-
----
-
-### 3. Get All Employees
-
-```http
-GET /employee/all
-```
-
-Returns all employees stored in the database.
-
----
-
-### 4. Find Employees by Salary
-
-```http
-GET /employee/getBySalGt/{sal}
-```
-
-Example:
-
-```http
-GET /employee/getBySalGt/50000
-```
-
-Returns employees whose salary is greater than the specified amount.
-
-This functionality is implemented using the Spring Data JPA derived query:
-
-```java
-findBySalaryGreaterThan(int sal)
-```
-
----
-
-### 5. Update Employee
-
-```http
-PUT /employee/update
-```
-
-Example request:
+**Update** – `PUT /employee/update`
 
 ```json
 {
@@ -234,226 +128,27 @@ Example request:
 }
 ```
 
-Updates the employee using the repository's save operation.
+Example with curl:
 
----
+```bash
+curl -X POST http://localhost:8080/employee/add \
+  -H "Content-Type: application/json" \
+  -d '{"fullName": "John Doe", "age": 25, "salary": 60000}'
 
-### 6. Delete Employee
-
-```http
-DELETE /employee/delete?empid=1
+curl http://localhost:8080/employee/get/1
+curl http://localhost:8080/employee/getBySalGt/50000
+curl -X DELETE "http://localhost:8080/employee/delete?empid=1"
 ```
-
-Deletes the employee with the specified ID.
-
-## Database Interaction
-
-The project uses:
-
-```java
-CrudRepository<Employee, Integer>
-```
-
-This provides common database operations such as:
-
-```text
-save()
-findById()
-findAll()
-deleteById()
-```
-
-Therefore, the application does not need to manually write SQL for basic CRUD operations.
-
-## JPA Entity
-
-The `Employee` class is mapped as a JPA entity.
-
-Important annotations include:
-
-```java
-@Entity
-@Id
-@GeneratedValue(strategy = GenerationType.IDENTITY)
-```
-
-These annotations tell Hibernate how the Java class maps to the database.
 
 ## Caching
 
-The project also includes Hibernate second-level caching using JCache/Ehcache.
+- **Second-level cache:** `Employee` is annotated with `@Cacheable` and `@Cache(usage = READ_WRITE)`, and `application.properties` enables Hibernate's second-level cache with `JCacheRegionFactory` (Ehcache as the JCache provider).
+- **First-level cache demo:** `GET /employee/get/{empid}` loads the same employee twice inside one `@Transactional` service method. With SQL logging on, only the first lookup issues a `SELECT`; the second is served from the persistence context.
 
-The `Employee` entity is configured with:
-
-```java
-@Cacheable
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
-```
-
-The application configuration enables Hibernate's second-level cache.
-
-The service also contains a method demonstrating repeated retrieval of the same employee inside a transaction.
-
-## Running the Application
-
-### Prerequisites
-
-Install:
-
-* Java 17
-* Maven
-* MySQL
-
-### 1. Create the database
-
-Create a MySQL database:
-
-```sql
-CREATE DATABASE emp_db;
-```
-
-### 2. Configure MySQL
-
-Update:
-
-```text
-src/main/resources/application.properties
-```
-
-with your MySQL username and password.
-
-Example:
-
-```properties
-spring.datasource.username=root
-spring.datasource.password=root
-```
-
-### 3. Start the application
-
-Using Maven:
+## Tests
 
 ```bash
-./mvnw spring-boot:run
+./mvnw test
 ```
 
-On Windows:
-
-```bash
-mvnw.cmd spring-boot:run
-```
-
-The application will start using the configured Spring Boot server.
-
-## Testing the API
-
-You can test the API using:
-
-* Postman
-* Insomnia
-* curl
-* any REST client
-
-A typical workflow is:
-
-```text
-1. Create employee
-       ↓
-2. Retrieve employee
-       ↓
-3. Retrieve all employees
-       ↓
-4. Filter employees by salary
-       ↓
-5. Update employee
-       ↓
-6. Delete employee
-```
-
-## Important Concepts Used
-
-This project demonstrates:
-
-* Java
-* Spring Boot
-* REST APIs
-* HTTP methods
-* Dependency Injection
-* Controller-Service-Repository architecture
-* DTOs
-* JPA
-* Hibernate
-* Spring Data JPA
-* CRUD operations
-* Derived queries
-* MySQL
-* Entity mapping
-* Transactions
-* Caching
-
-## Future Improvements
-
-Possible improvements include:
-
-* Request validation using Bean Validation
-* Global exception handling using `@ControllerAdvice`
-* Better HTTP error responses
-* Pagination and sorting
-* More comprehensive unit and integration tests
-* Authentication and authorization
-* OpenAPI/Swagger documentation
-* Environment-based database configuration
-* PostgreSQL support
-* Docker deployment
-
-## Project Structure
-
-```text
-src/
-├── main/
-│   ├── java/
-│   │   └── com/example/demo/
-│   │       ├── controller/
-│   │       │   └── EmployeeController.java
-│   │       ├── dto/
-│   │       │   └── EmployeeDTO.java
-│   │       ├── entity/
-│   │       │   └── Employee.java
-│   │       ├── jdbcCrud/
-│   │       │   └── EmployeeRepo.java
-│   │       ├── service/
-│   │       │   ├── EmployeeService.java
-│   │       │   └── EmployeeServiceImpl.java
-│   │       └── EmployeeManagementSystemApplication.java
-│   │
-│   └── resources/
-│       ├── application.properties
-│       └── application.yml
-│
-└── test/
-    └── java/
-        └── com/example/demo/
-            └── EmployeeManagementSystemApplicationTests.java
-```
-
-## Learning Goal
-
-The main purpose of this project is to understand how a Java Spring Boot backend is structured and how a REST request travels through the application:
-
-```text
-HTTP Request
-     ↓
-Controller
-     ↓
-Service
-     ↓
-Repository
-     ↓
-JPA / Hibernate
-     ↓
-MySQL
-     ↓
-HTTP Response
-```
-
-Understanding this flow is more important than memorizing individual annotations.
+The included test (`contextLoads`) starts the full Spring context, so it needs the MySQL database from the setup steps to be reachable.
