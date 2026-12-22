@@ -1,15 +1,15 @@
-# Employee Management System (Spring Boot + JPA)
+# Employee Management System
 
-A REST API for managing employees, built to practise Spring Boot, Spring Data JPA and Hibernate:
-CRUD operations, a derived query method, Hibernate first- and second-level caching, asynchronous
-execution with `@Async`, validation and consistent error responses.
+## Overview
 
-## Problem statement
+Employee Management System is a REST API for managing employees, built with Spring Boot, Spring Data JPA and Hibernate. It covers CRUD operations, a derived query method, first- and second-level caching, asynchronous execution with `@Async`, validation and consistent error responses.
+
+## Problem Statement
 
 Employee records kept in spreadsheets are hard to validate, share and query. This project provides one
 validated REST API over a MySQL database for storing, updating and searching employee records.
 
-## Features
+## Key Features
 
 - Create, read, update and delete employees (`/employee/...`).
 - Find employees earning more than a given salary (Spring Data derived query).
@@ -20,7 +20,7 @@ validated REST API over a MySQL database for storing, updating and searching emp
 - `GET /employee/all` runs on a background thread with `@Async` and is returned to Spring MVC as a `CompletableFuture`.
 - Database credentials come from environment variables or a local `.env` file, never from source code.
 
-## Technology stack
+## Technology Stack
 
 | Purpose | Technology |
 | --- | --- |
@@ -32,7 +32,11 @@ validated REST API over a MySQL database for storing, updating and searching emp
 | Build | Maven, via the Maven Wrapper (`mvnw`) |
 | Tests | JUnit 5, Mockito, AssertJ, Spring MockMvc |
 
-## Architecture
+## Screenshots
+
+This project is a REST API with no web page, so there are no interface screenshots. See the [API Reference](#api-reference) for example requests and responses.
+
+## System Architecture
 
 ```
 HTTP client
@@ -45,10 +49,10 @@ HTTP client
 GlobalExceptionHandler (exception) turns exceptions into problem-detail JSON.
 ```
 
-## Folder structure
+## Project Structure
 
-```
-EmployeeManagementSystemJPA/
+```text
+EMS/
 ├── pom.xml
 ├── mvnw, mvnw.cmd, .mvn/wrapper/       Maven Wrapper (downloads Maven 3.9.11 on first use)
 ├── .env.example                        template for local database settings
@@ -68,13 +72,15 @@ EmployeeManagementSystemJPA/
         └── resources/application-test.properties      H2 settings for tests
 ```
 
-## Prerequisites
+## Getting Started
+
+### Prerequisites
 
 - JDK 17 or newer (`java -version`).
 - MySQL 8 running locally (or anywhere reachable) for running the application. Not needed for the tests.
 - Internet access on the first build, so the wrapper can download Maven and the dependencies.
 
-## Installation
+### Installation
 
 ```bash
 git clone https://github.com/kethan1906/EMS.git
@@ -84,7 +90,7 @@ cd EMS
 
 If `./mvnw` says "Permission denied", run `chmod +x mvnw` once.
 
-## Environment configuration
+### Configuration
 
 The application reads these settings from environment variables, or from a `.env` file in the project root
 (copy `.env.example` to `.env`). Real environment variables win over `.env`.
@@ -100,7 +106,7 @@ The application reads these settings from environment variables, or from a `.env
 If `DB_USERNAME` or `DB_PASSWORD` is missing, startup stops with
 `Could not resolve placeholder 'DB_PASSWORD'`. `.env` is git-ignored; never commit real passwords.
 
-## Database setup
+### Database setup
 
 ```sql
 CREATE DATABASE emp_db;
@@ -110,7 +116,7 @@ GRANT ALL PRIVILEGES ON emp_db.* TO 'emp_app'@'localhost';
 
 Hibernate creates or updates the `emp_table` table on startup (`JPA_DDL_AUTO=update`).
 
-## Running the application
+### Running the application
 
 ```bash
 cp .env.example .env      # Windows: copy .env.example .env   (then fill in DB_USERNAME and DB_PASSWORD)
@@ -120,19 +126,19 @@ cp .env.example .env      # Windows: copy .env.example .env   (then fill in DB_U
 The API listens on `http://localhost:8080`. Alternatively build a JAR with `./mvnw package` and run
 `java -jar target/EmployeeManagementSystem-0.0.1-SNAPSHOT.jar` (with the variables set).
 
-## API
+## API Reference
 
 JSON field names are unchanged from the original project: create requests use `fullName`, while
 responses and update requests use `empid` and `name`.
 
-| Method | URL | Body / parameters | Success | Errors |
+| Method | Endpoint | Body / parameters | Success | Errors |
 | --- | --- | --- | --- | --- |
-| POST | `/employee/add` | `{"fullName":"Asha Rao","age":29,"salary":65000}` | `201` employee | `400` validation |
-| GET | `/employee/get/{empid}` | | `200` employee | `404` unknown id, `400` non-numeric id |
-| GET | `/employee/getBySalGt/{sal}` | | `200` list with salary > `sal` | `400` non-numeric |
-| PUT | `/employee/update` | `{"empid":1,"name":"Asha R","age":30,"salary":70000}` | `200` employee | `400` validation or missing `empid`, `404` unknown id |
-| DELETE | `/employee/delete?empid=1` | | `200` `{"message":"Employee with id 1 was deleted."}` | `404` unknown id, `400` missing parameter |
-| GET | `/employee/all` | | `200` list (served asynchronously) | |
+| `POST` | `/employee/add` | `{"fullName":"Asha Rao","age":29,"salary":65000}` | `201` employee | `400` validation |
+| `GET` | `/employee/get/{empid}` | | `200` employee | `404` unknown id, `400` non-numeric id |
+| `GET` | `/employee/getBySalGt/{sal}` | | `200` list with salary > `sal` | `400` non-numeric |
+| `PUT` | `/employee/update` | `{"empid":1,"name":"Asha R","age":30,"salary":70000}` | `200` employee | `400` validation or missing `empid`, `404` unknown id |
+| `DELETE` | `/employee/delete?empid=1` | | `200` `{"message":"Employee with id 1 was deleted."}` | `404` unknown id, `400` missing parameter |
+| `GET` | `/employee/all` | | `200` list (served asynchronously) | |
 
 Example:
 
@@ -161,7 +167,9 @@ Validation example (`POST /employee/add` with a blank name and age 12):
  "errors":{"fullName":"must not be blank","age":"must be at least 18"}}
 ```
 
-## How caching and async work here
+## Implementation Details
+
+### Caching and async execution
 
 - **First-level cache** (always on): inside one transaction Hibernate returns the same object for the same id
   without a second `SELECT`. `demonstrateFirstLevelCache(id)` loads an employee twice in one
@@ -171,7 +179,7 @@ Validation example (`POST /employee/add` with a blank name and age 12):
 - **Async**: `@EnableAsync` on the application class turns `@Async` on. `getAllEmployees()` runs on a thread
   named `emp-async-N` and returns a `CompletableFuture`, which Spring MVC completes when the data is ready.
 
-## Running the tests
+## Testing
 
 ```bash
 ./mvnw test               # Windows: mvnw.cmd test
@@ -188,7 +196,7 @@ Tests use an in-memory H2 database (profile `test`), so no MySQL is needed.
 | `EmployeeAsyncTest` | `getAllEmployees()` really runs on an `emp-async-` thread |
 | `EmployeeManagementSystemApplicationTests` | The Spring context starts |
 
-## Known limitations
+## Limitations
 
 - No authentication or authorization: anyone who can reach the API can change data.
 - No pagination on `/employee/all` and `/employee/getBySalGt`.
@@ -196,7 +204,7 @@ Tests use an in-memory H2 database (profile `test`), so no MySQL is needed.
 - The second-level cache uses Ehcache defaults (no `ehcache.xml` size limits); fine for learning, tune before production.
 - There is no web front end; use `curl`, Postman or similar.
 
-## Future improvements
+## Future Improvements
 
 These are **not implemented**.
 
@@ -205,3 +213,10 @@ These are **not implemented**.
 - Flyway or Liquibase migrations instead of `ddl-auto=update`.
 - OpenAPI/Swagger documentation.
 - A web front end.
+
+## Author
+
+**M. Srinikethan**  
+B.Tech, Data Science  
+VNR Vignana Jyothi Institute of Engineering and Technology (VNR VJIET)  
+GitHub: [@kethan1906](https://github.com/kethan1906)
