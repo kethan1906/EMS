@@ -31,3 +31,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local secrets ###
+.env
+
+### Logs / OS files ###
+*.log
+.DS_Store
+Thumbs.db

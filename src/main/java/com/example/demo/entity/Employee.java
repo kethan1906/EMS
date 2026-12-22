@@ -9,26 +9,45 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Transient;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
+/**
+ * JPA entity stored in the {@code emp_table} table.
+ *
+ * <p>JSON shape (unchanged from the original API): {@code empid}, {@code name},
+ * {@code age}, {@code salary}. Validation constraints sit on the getters so
+ * error messages use those same JSON names.
+ */
 @Entity(name = "emp_table")
-@Cacheable // Standard JPA annotation to mark entity for L2 caching
+@Cacheable // standard JPA marker: this entity may use the second-level cache
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 public class Employee {
+
+	public static final int MIN_AGE = 18;
+	public static final int MAX_AGE = 100;
+	public static final int MAX_NAME_LENGTH = 100;
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private int empId;
+
 	private String fullName;
 	private int age;
 	private int salary;
-	@Transient // not stored in the database
+
+	/** Example of a field that is NOT persisted (@Transient) and not part of the JSON. */
+	@Transient
 	private int bonusRating;
 
 	public Employee() {
+		// required by JPA and Jackson
 	}
 
-	public Employee(int empid, String name, int age, int salary) {
-		this.empId = empid;
+	public Employee(int empId, String name, int age, int salary) {
+		this.empId = empId;
 		this.fullName = name;
 		this.age = age;
 		this.salary = salary;
@@ -38,10 +57,12 @@ public class Employee {
 		return empId;
 	}
 
-	public void setEmpid(int empid) {
-		this.empId = empid;
+	public void setEmpid(int empId) {
+		this.empId = empId;
 	}
 
+	@NotBlank(message = "must not be blank")
+	@Size(max = MAX_NAME_LENGTH, message = "must be at most " + MAX_NAME_LENGTH + " characters")
 	public String getName() {
 		return fullName;
 	}
@@ -50,6 +71,8 @@ public class Employee {
 		this.fullName = name;
 	}
 
+	@Min(value = MIN_AGE, message = "must be at least " + MIN_AGE)
+	@Max(value = MAX_AGE, message = "must be at most " + MAX_AGE)
 	public int getAge() {
 		return age;
 	}
@@ -58,6 +81,7 @@ public class Employee {
 		this.age = age;
 	}
 
+	@Min(value = 0, message = "must not be negative")
 	public int getSalary() {
 		return salary;
 	}

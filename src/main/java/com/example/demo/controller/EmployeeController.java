@@ -1,8 +1,9 @@
 package com.example.demo.controller;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,50 +15,57 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.demo.dto.EmployeeDTO;
 import com.example.demo.entity.Employee;
 import com.example.demo.service.EmployeeService;
 
+import jakarta.validation.Valid;
+
 @RestController // @Controller + @ResponseBody
 @RequestMapping("/employee")
 public class EmployeeController {
 
-	@Autowired
-	EmployeeService service;
+	private final EmployeeService service;
+
+	public EmployeeController(EmployeeService service) {
+		this.service = service;
+	}
 
 	@PostMapping("/add")
-	public ResponseEntity<Employee> addEmployee(@RequestBody EmployeeDTO emp) {
-		Employee res = service.addEmployee(emp);
-		return new ResponseEntity<>(res, HttpStatus.CREATED);
+	public ResponseEntity<Employee> addEmployee(@Valid @RequestBody EmployeeDTO employee) {
+		return new ResponseEntity<>(service.addEmployee(employee), HttpStatus.CREATED);
 	}
 
 	@GetMapping("/get/{empid}")
-	public ResponseEntity<Employee> getEmployee(@PathVariable int empid) {
-		Employee res = service.getEmployee(empid);
-		return new ResponseEntity<>(res, HttpStatus.OK);
+	public ResponseEntity<Employee> getEmployee(@PathVariable("empid") int empId) {
+		return ResponseEntity.ok(service.getEmployee(empId));
 	}
 
 	@GetMapping("/getBySalGt/{sal}")
-	public ResponseEntity<List<Employee>> getBySalGt(@PathVariable int sal) {
-		List<Employee> res = service.findBySalaryGreaterThan(sal);
-		return new ResponseEntity<>(res, HttpStatus.OK);
+	public ResponseEntity<List<Employee>> getBySalaryGreaterThan(@PathVariable("sal") int salary) {
+		return ResponseEntity.ok(service.findBySalaryGreaterThan(salary));
 	}
 
 	@PutMapping("/update")
-	public ResponseEntity<Employee> updateEmployee(@RequestBody Employee updatedEmp) {
-		Employee res = service.updateEmployee(updatedEmp);
-		return new ResponseEntity<>(res, HttpStatus.OK);
+	public ResponseEntity<Employee> updateEmployee(@Valid @RequestBody Employee updatedEmployee) {
+		if (updatedEmployee.getEmpid() <= 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"Field 'empid' is required and must identify an existing employee.");
+		}
+		return ResponseEntity.ok(service.updateEmployee(updatedEmployee));
 	}
 
 	@DeleteMapping("/delete")
-	public ResponseEntity<Void> deleteEmployee(@RequestParam("empid") int empid) {
-		service.deleteEmployee(empid);
-		return new ResponseEntity<>(HttpStatus.OK);
+	public ResponseEntity<Map<String, String>> deleteEmployee(@RequestParam("empid") int empId) {
+		service.deleteEmployee(empId);
+		return ResponseEntity.ok(Map.of("message", "Employee with id " + empId + " was deleted."));
 	}
 
+	/** Spring MVC completes the response when the @Async service call finishes. */
 	@GetMapping("/all")
-	public ResponseEntity<List<Employee>> getAllEmployees() {
-		return new ResponseEntity<>(service.getAllEmployees(), HttpStatus.OK);
+	public CompletableFuture<ResponseEntity<List<Employee>>> getAllEmployees() {
+		return service.getAllEmployees().thenApply(ResponseEntity::ok);
 	}
 }

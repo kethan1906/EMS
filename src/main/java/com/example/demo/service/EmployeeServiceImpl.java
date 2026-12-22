@@ -1,78 +1,96 @@
 package com.example.demo.service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.demo.dto.EmployeeDTO;
 import com.example.demo.entity.Employee;
-import com.example.demo.jdbcCrud.EmployeeRepo;
-
-import jakarta.transaction.Transactional;
+import com.example.demo.exception.EmployeeNotFoundException;
+import com.example.demo.repository.EmployeeRepository;
 
 @Service
 public class EmployeeServiceImpl implements EmployeeService {
 
-	@Autowired
-	EmployeeRepo repo;
+	private static final Logger log = LoggerFactory.getLogger(EmployeeServiceImpl.class);
 
-	@Override
-	public Employee addEmployee(EmployeeDTO empDto) {
-		Employee emp = new Employee();
-		emp.setName(empDto.getFullName());
-		emp.setAge(empDto.getAge());
-		emp.setSalary(empDto.getSalary());
-		return repo.save(emp);
+	private final EmployeeRepository repository;
+
+	public EmployeeServiceImpl(EmployeeRepository repository) {
+		this.repository = repository;
 	}
 
 	@Override
-	@Transactional // one transaction, so the first-level cache demo below applies
+	@Transactional
+	public Employee addEmployee(EmployeeDTO dto) {
+		Employee employee = new Employee();
+		employee.setName(dto.getFullName().trim());
+		employee.setAge(dto.getAge());
+		employee.setSalary(dto.getSalary());
+		return repository.save(employee);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public Employee getEmployee(int empId) {
-		return testLevel1Cache(empId);
+		return findOrThrow(empId);
 	}
 
 	@Override
-	public Employee updateEmployee(Employee updatedEmp) {
-		return repo.save(updatedEmp);
+	@Transactional
+	public Employee updateEmployee(Employee updatedEmployee) {
+		// Load the existing row first: saving a detached entity with an unknown id
+		// would silently INSERT a new employee instead of reporting the mistake.
+		Employee existing = findOrThrow(updatedEmployee.getEmpid());
+		existing.setName(updatedEmployee.getName().trim());
+		existing.setAge(updatedEmployee.getAge());
+		existing.setSalary(updatedEmployee.getSalary());
+		return repository.save(existing);
 	}
 
 	@Override
-	public String deleteEmployee(int empId) {
-		repo.deleteById(empId);
-		return "deleted successfully";
+	@Transactional
+	public void deleteEmployee(int empId) {
+		// CrudRepository.deleteById silently ignores unknown ids, so check first.
+		if (!repository.existsById(empId)) {
+			throw new EmployeeNotFoundException(empId);
+		}
+		repository.deleteById(empId);
+	}
+
+	@Async
+	@Override
+	public CompletableFuture<List<Employee>> getAllEmployees() {
+		log.debug("Loading all employees on thread {}", Thread.currentThread().getName());
+		List<Employee> employees = new ArrayList<>();
+		repository.findAll().forEach(employees::add);
+		return CompletableFuture.completedFuture(employees);
 	}
 
 	@Override
-	public List<Employee> getAllEmployees() {
-		return (List<Employee>) repo.findAll();
+	@Transactional(readOnly = true)
+	public List<Employee> findBySalaryGreaterThan(int salary) {
+		return repository.findBySalaryGreaterThan(salary);
 	}
 
 	@Override
-	public List<Employee> findBySalaryGreaterThan(int sal) {
-		return repo.findBySalaryGreaterThan(sal);
-	}
-
-	/**
-	 * Loads the same employee twice inside one transaction. With
-	 * spring.jpa.show-sql=true only the first call prints a SELECT: the second
-	 * is served from Hibernate's first-level cache (the persistence context).
-	 */
-	private Employee testLevel1Cache(int empId) {
-		System.out.println(" FIRST DB Call");
-		Employee emp1 = findOrThrow(empId);
-		System.out.println(emp1.getName());
-
-		System.out.println(" Second DB Call");
-		Employee emp2 = findOrThrow(empId);
-		System.out.println(emp2.getName());
-		return emp2;
+	@Transactional(readOnly = true)
+	public Employee demonstrateFirstLevelCache(int empId) {
+		log.info("First lookup of employee {} (SQL is executed)", empId);
+		Employee first = findOrThrow(empId);
+		log.info("Second lookup of employee {} (served from the persistence context)", empId);
+		Employee second = findOrThrow(empId);
+		log.info("Same Java object returned both times: {}", first == second);
+		return second;
 	}
 
 	private Employee findOrThrow(int empId) {
-		return repo.findById(empId).orElseThrow(
-				() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee " + empId + " not found"));
+		return repository.findById(empId).orElseThrow(() -> new EmployeeNotFoundException(empId));
 	}
 }
