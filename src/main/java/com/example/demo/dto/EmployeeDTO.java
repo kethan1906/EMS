@@ -1,10 +1,13 @@
 package com.example.demo.dto;
 
 import com.example.demo.entity.Employee;
+import com.example.demo.entity.WholeNumberDeserializer;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /** Request body for creating an employee: {@code {"fullName": "...", "age": 30, "salary": 50000}}. */
@@ -18,13 +21,16 @@ public class EmployeeDTO {
 	@Max(value = Employee.MAX_AGE, message = "must be at most " + Employee.MAX_AGE)
 	private int age;
 
+	// Integer, not int: a missing salary must be reported, not stored as 0
+	@NotNull(message = "is required")
 	@Min(value = 0, message = "must not be negative")
-	private int salary;
+	@JsonDeserialize(using = WholeNumberDeserializer.class)
+	private Integer salary;
 
 	public EmployeeDTO() {
 	}
 
-	public EmployeeDTO(String fullName, int age, int salary) {
+	public EmployeeDTO(String fullName, int age, Integer salary) {
 		this.fullName = fullName;
 		this.age = age;
 		this.salary = salary;
@@ -46,11 +52,11 @@ public class EmployeeDTO {
 		this.age = age;
 	}
 
-	public int getSalary() {
+	public Integer getSalary() {
 		return salary;
 	}
 
-	public void setSalary(int salary) {
+	public void setSalary(Integer salary) {
 		this.salary = salary;
 	}
 }

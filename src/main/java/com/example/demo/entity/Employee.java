@@ -3,6 +3,8 @@ package com.example.demo.entity;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+
 import jakarta.persistence.Cacheable;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -12,6 +14,7 @@ import jakarta.persistence.Transient;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -36,7 +39,7 @@ public class Employee {
 
 	private String fullName;
 	private int age;
-	private int salary;
+	private Integer salary; // Integer, not int: a missing salary must be reported, not stored as 0
 
 	/** Example of a field that is NOT persisted (@Transient) and not part of the JSON. */
 	@Transient
@@ -46,7 +49,7 @@ public class Employee {
 		// required by JPA and Jackson
 	}
 
-	public Employee(int empId, String name, int age, int salary) {
+	public Employee(int empId, String name, int age, Integer salary) {
 		this.empId = empId;
 		this.fullName = name;
 		this.age = age;
@@ -81,12 +84,14 @@ public class Employee {
 		this.age = age;
 	}
 
+	@NotNull(message = "is required")
 	@Min(value = 0, message = "must not be negative")
-	public int getSalary() {
+	public Integer getSalary() {
 		return salary;
 	}
 
-	public void setSalary(int salary) {
+	@JsonDeserialize(using = WholeNumberDeserializer.class)
+	public void setSalary(Integer salary) {
 		this.salary = salary;
 	}
 
