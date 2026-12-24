@@ -13,7 +13,7 @@ validated REST API over a MySQL database for storing, updating and searching emp
 
 - Create, read, update and delete employees (`/employee/...`).
 - Find employees earning more than a given salary (Spring Data derived query).
-- Bean Validation on every request body (name required, age 18-100, salary not negative).
+- Bean Validation on every request body (name required, age 18-100, salary required, a whole number and not negative).
 - Errors returned as [RFC 9457 problem details](https://www.rfc-editor.org/rfc/rfc9457) JSON with the right status code (400, 404, 503, 500).
 - Hibernate **second-level cache** (Ehcache 3 through JCache) for the `Employee` entity.
 - A **first-level cache** example (`EmployeeService.demonstrateFirstLevelCache`), proved by a test.
@@ -25,7 +25,7 @@ validated REST API over a MySQL database for storing, updating and searching emp
 | Purpose | Technology |
 | --- | --- |
 | Language | Java 17 |
-| Framework | Spring Boot 3.5.5 (Web, Data JPA, Validation) |
+| Framework | Spring Boot 3.5.16 (Web, Data JPA, Validation) |
 | ORM | Hibernate 6 (managed by Spring Boot) |
 | Database | MySQL 8 (runtime), H2 in-memory (tests only) |
 | Second-level cache | `hibernate-jcache` + Ehcache 3 (`jakarta` build) |
@@ -62,6 +62,7 @@ EMS/
     │   ├── controller/EmployeeController.java
     │   ├── dto/EmployeeDTO.java                        create-request body
     │   ├── entity/Employee.java
+    │   ├── entity/WholeNumberDeserializer.java         rejects decimal salaries
     │   ├── exception/EmployeeNotFoundException.java
     │   ├── exception/GlobalExceptionHandler.java
     │   ├── repository/EmployeeRepository.java
@@ -103,8 +104,13 @@ The application reads these settings from environment variables, or from a `.env
 | `JPA_DDL_AUTO` | no | `update` | Hibernate schema handling |
 | `JPA_SHOW_SQL` | no | `true` | Print SQL statements (useful to watch the caches work) |
 
-If `DB_USERNAME` or `DB_PASSWORD` is missing, startup stops with
-`Could not resolve placeholder 'DB_PASSWORD'`. `.env` is git-ignored; never commit real passwords.
+If `DB_USERNAME` or `DB_PASSWORD` is missing, startup fails, but the error does not name the variable: the log
+ends with `Unable to determine Dialect without JDBC metadata`. The same message appears when MySQL is not running
+or the credentials are wrong, so check all three. The first `SqlExceptionHelper` error in the log shows the
+underlying database error.
+
+`.env` is read from the directory you start the application in, so start it from the project root. `.env` is
+git-ignored; never commit real passwords.
 
 ### Database setup
 
@@ -130,6 +136,9 @@ The API listens on `http://localhost:8080`. Alternatively build a JAR with `./mv
 
 JSON field names are unchanged from the original project: create requests use `fullName`, while
 responses and update requests use `empid` and `name`.
+
+`salary` is required when creating and updating, and must be a whole number from 0 to 2147483647. A missing,
+`null` or decimal salary such as `50000.99` is rejected with `400` (`50000.0` is accepted as `50000`).
 
 | Method | Endpoint | Body / parameters | Success | Errors |
 | --- | --- | --- | --- | --- |
@@ -192,6 +201,7 @@ Tests use an in-memory H2 database (profile `test`), so no MySQL is needed.
 | `EmployeeServiceImplTest` | Service rules with a mocked repository: lookup by requested id, 404s, update never inserts, delete of unknown id |
 | `EmployeeRepositoryTest` | Save, find, delete and the salary query against H2 |
 | `EmployeeControllerIntegrationTest` | Every endpoint over HTTP (MockMvc): status codes, JSON, validation errors, async `/all` |
+| `EmployeeSalaryValidationTest` | Missing, null and decimal salaries are rejected on create and update, and stored data is kept |
 | `EmployeeCachingTest` | First-level and second-level cache behaviour, measured with Hibernate statistics |
 | `EmployeeAsyncTest` | `getAllEmployees()` really runs on an `emp-async-` thread |
 | `EmployeeManagementSystemApplicationTests` | The Spring context starts |
